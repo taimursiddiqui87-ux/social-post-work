@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { groqChat } from "./groq";
 
 export interface Prospect {
   name: string;
@@ -12,9 +13,6 @@ export interface OutreachMessages {
   followup1: string;        // Light nudge, sent ~Day 4
   followup2: string;        // Value-based nudge, sent ~Day 7
 }
-
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile";
 
 const SYSTEM = `You write LinkedIn outreach messages that sound human, NOT like a salesperson or recruiter.
 
@@ -63,25 +61,14 @@ Return JSON:
   "followup2": "second follow-up with a small value angle (2-3 lines)"
 }`;
 
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: userPrompt },
-      ],
-    }),
+  const content = await groqChat({
+    messages: [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.7,
+    jsonMode: true,
+    maxTokens: 600,
   });
-
-  if (!res.ok) throw new Error(`Groq ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const json = await res.json() as { choices: { message: { content: string } }[] };
-  const content = json.choices[0]?.message?.content ?? "";
   return JSON.parse(content) as OutreachMessages;
 }

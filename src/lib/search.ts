@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { groqChat } from "./groq";
 
 export interface SearchHit {
   id: string;
@@ -8,9 +9,6 @@ export interface SearchHit {
   published_at: string | null;
   source_name: string | null;
 }
-
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile";
 
 /**
  * Substring search across recent items. Looks at title + summary.
@@ -84,23 +82,13 @@ Answer the question. Use the articles when relevant, otherwise use your general 
 
 Answer the question from your general knowledge.`;
 
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.3,
-      messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: userPrompt },
-      ],
-    }),
+  const content = await groqChat({
+    messages: [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.3,
+    maxTokens: 800,
   });
-
-  if (!res.ok) throw new Error(`Groq ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const json = await res.json() as { choices: { message: { content: string } }[] };
-  return json.choices[0]?.message?.content ?? "(no response)";
+  return content || "(no response)";
 }

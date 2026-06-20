@@ -64,7 +64,7 @@ export async function runDraft(language: "en" | "ur" = "en"): Promise<ActionResu
     return { ok: false, reason: "ERROR", message: (e as Error).message, usage };
   }
   try {
-    const data = await generateDraftsForNewItems({ limit: 6, language });
+    const data = await generateDraftsForNewItems({ limit: 3, language });
     revalidatePath("/");
     const usage = await getUsage();
     return { ok: true, data, usage };

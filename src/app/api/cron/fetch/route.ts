@@ -13,6 +13,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const fetched = await fetchAllSources();
-  const drafted = await generateDraftsForNewItems({ limit: 6 });
+  const drafted = await generateDraftsForNewItems({ limit: 3 });
   return NextResponse.json({ fetched, drafted });
 }

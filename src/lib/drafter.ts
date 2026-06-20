@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { groqChat } from "./groq";
 
 type Platform = "facebook" | "instagram" | "linkedin" | "twitter";
 
@@ -59,9 +60,6 @@ interface ItemRow {
   published_at: string | null;
 }
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile";
-
 type Language = "en" | "ur";
 
 const LANG_INSTRUCTION: Record<Language, string> = {
@@ -93,33 +91,23 @@ Return JSON:
   "relevance_score": 0-100
 }`;
 
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: userPrompt },
-      ],
-    }),
+  const content = await groqChat({
+    messages: [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.7,
+    jsonMode: true,
+    maxTokens: 900,
   });
-
-  if (!res.ok) {
-    throw new Error(`Groq ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  }
-  const json = await res.json() as { choices: { message: { content: string } }[] };
-  const content = json.choices[0]?.message?.content ?? "";
   return JSON.parse(content) as DraftOutput;
 }
 
 export async function generateDraftsForNewItems(opts?: { limit?: number; platforms?: Platform[]; language?: Language }) {
-  const limit = opts?.limit ?? 6;
+  // 3 articles × 4 platforms = 12 Groq calls. Sized to stay within the free Groq
+  // tier's 12k tokens/minute cap (so a run finishes without rate-limit failures)
+  // and the serverless function time limit. groqChat() retries any 429 spillover.
+  const limit = opts?.limit ?? 3;
   const platforms = opts?.platforms ?? ["linkedin", "twitter", "facebook", "instagram"];
   const language: Language = opts?.language ?? "en";
   const sb = supabaseAdmin();
