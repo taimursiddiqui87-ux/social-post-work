@@ -105,7 +105,7 @@ Return JSON:
 
 export async function generateDraftsForNewItems(opts?: { limit?: number; platforms?: Platform[]; language?: Language }) {
   // 3 articles × 4 platforms = 12 Groq calls. Sized to stay within the free Groq
-  // tier's 12k tokens/minute cap (so a run finishes without rate-limit failures)
+  // tier's per-minute token cap (so a run finishes without rate-limit failures)
   // and the serverless function time limit. groqChat() retries any 429 spillover.
   const limit = opts?.limit ?? 3;
   const platforms = opts?.platforms ?? ["linkedin", "twitter", "facebook", "instagram"];
