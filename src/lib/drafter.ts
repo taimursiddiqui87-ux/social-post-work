@@ -186,7 +186,17 @@ export async function generateDraftsForNewItems(opts?: { limit?: number; platfor
   for (const item of (items ?? []) as ItemRow[]) {
     const made: string[] = [];
     try {
-      for (const p of platforms) {
+      // Idempotency: a timed-out serverless run can leave an item with some
+      // platforms drafted but status still "new". Only draft what's missing so
+      // a re-run completes the set instead of duplicating it.
+      const { data: existing } = await sb
+        .from("drafts")
+        .select("platform")
+        .eq("item_id", item.id)
+        .eq("language", language);
+      const have = new Set((existing ?? []).map((r) => r.platform as string));
+      const todo = platforms.filter((p) => !have.has(p));
+      for (const p of todo) {
         const d = await draftOne(item, p, language, voiceMap.get(p) ?? []);
         const { error: insErr } = await sb.from("drafts").insert({
           item_id: item.id,

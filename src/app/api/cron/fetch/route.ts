@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { fetchAllSources } from "@/lib/fetch-news";
-import { generateDraftsForNewItems } from "@/lib/drafter";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// Triggered by GitHub Actions / Vercel Cron daily.
+// Triggered by Vercel Cron daily (see vercel.json). Fetch only — drafting runs
+// separately via /api/cron/draft because fetch (~25s) + 12 Groq calls (~45s)
+// together blow the 60s serverless limit (FUNCTION_INVOCATION_TIMEOUT).
 // Authenticate: caller must send `Authorization: Bearer ${CRON_SECRET}`.
 export async function GET(req: Request) {
   const auth = req.headers.get("authorization");
@@ -13,6 +14,5 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const fetched = await fetchAllSources();
-  const drafted = await generateDraftsForNewItems({ limit: 3 });
-  return NextResponse.json({ fetched, drafted });
+  return NextResponse.json({ fetched });
 }
