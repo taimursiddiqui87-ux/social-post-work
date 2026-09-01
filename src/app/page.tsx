@@ -3,7 +3,8 @@ import { QueueView } from "@/components/QueueView";
 export const dynamic = "force-dynamic";
 // "Generate drafts" runs from this route as a Server Action; give it headroom
 // for the (rate-limited, retried) Groq calls instead of the short default.
-export const maxDuration = 60;
+// 12 calls + free-tier TPM backoffs ≈ 2-3 min, so 60s times out mid-run.
+export const maxDuration = 300;
 
 export default async function QueuePage() {
   return (

@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { generateDraftsForNewItems } from "@/lib/drafter";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+// 3 articles × 4 platforms = 12 Groq calls, and the free tier's per-minute
+// token cap forces backoffs mid-run, so a full run needs ~2-3 min. 300s is
+// the Hobby-plan ceiling with Fluid compute.
+export const maxDuration = 300;
 
 // Triggered by Vercel Cron daily, a few minutes after /api/cron/fetch
 // (see vercel.json). Drafts the top articles fetch just brought in.
