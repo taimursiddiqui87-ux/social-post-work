@@ -6,10 +6,23 @@ const parser = new Parser({ timeout: 12000, headers: { "User-Agent": "SocialPost
 
 type Source = { id: string; name: string; url: string; kind: string };
 
+// Some feeds (e.g. MarkTechPost) ship raw "&" in URLs/titles, which the XML
+// parser rejects ("Invalid character in entity name"). Escape any "&" that
+// doesn't start a valid entity before handing the XML to rss-parser.
+function escapeStrayAmpersands(xml: string): string {
+  return xml.replace(/&(?!(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)/g, "&amp;");
+}
+
 async function fetchOne(src: Source): Promise<{ src: Source; rows: Record<string, unknown>[]; error?: string }> {
   if (src.kind !== "rss") return { src, rows: [] };
   try {
-    const feed = await parser.parseURL(src.url);
+    const res = await fetch(src.url, {
+      headers: { "User-Agent": "SocialPostWork/0.1 (+rss)" },
+      signal: AbortSignal.timeout(12000),
+      redirect: "follow",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const feed = await parser.parseString(escapeStrayAmpersands(await res.text()));
     const rows: Record<string, unknown>[] = [];
     for (const entry of feed.items ?? []) {
       const link = entry.link?.trim();
